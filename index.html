@@ -669,6 +669,16 @@ async function handleSubmit(){
   const branch=document.querySelector('input[name="branch"]:checked').value;
   const service=document.querySelector('input[name="service"]:checked').value;
   const time=document.querySelector('input[name="timeslot"]:checked').value;
+    try{
+    const counts = await getSlotCounts(branch, document.getElementById('date').value);
+    if((counts[time.trim()] || 0) >= (MAX_PER_SLOT[branch] || 1)){
+      btn.classList.remove('loading'); btn.disabled=false;
+      showToast('⏰ เวลานี้เพิ่งเต็ม กรุณาเลือกเวลาใหม่');
+      await renderSlots(branch);
+      goStep(2);
+      return;
+    }
+  }catch(e){}
   const b64=await new Promise(res=>{
     const r=new FileReader();r.onload=e=>res(e.target.result.split(',')[1]);r.readAsDataURL(slipFile);
   });
