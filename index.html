@@ -475,35 +475,44 @@ const TH_MONTHS=['มกราคม','กุมภาพันธ์','มี�
 const NOW=new Date();
 let calY=NOW.getFullYear(),calM=NOW.getMonth(),selDate=null;
 
+    // จำนวนคนที่จองได้ต่อ 1 ช่วงเวลา (แก้ตัวเลขได้ตามต้องการ)
+  const MAX_PER_SLOT = {
+    'เซ็นจูรี่ BTS อ่อนนุช': 2,
+    'บิ๊กซีหัวหมาก เซ็นเตอร์': 2
+  };
+
+  async function getSlotCounts(branch, date){
+    if(!date || APPS_SCRIPT_URL.indexOf('YOUR_SCRIPT_ID') !== -1) return {};
+    const res  = await fetch(APPS_SCRIPT_URL + '?date=' + encodeURIComponent(date) + '&branch=' + encodeURIComponent(branch));
+    const data = await res.json();
+    return data.counts || {};
+  }
+
+  let slotRenderId = 0;
   async function renderSlots(branch){
+    const myId  = ++slotRenderId;
     const slots = BRANCH_TIMES[branch] || [];
     const date  = document.getElementById('date').value;
-    const isBigC = branch.indexOf('บิ๊กซี') !== -1;
+    const max   = MAX_PER_SLOT[branch] || 1;
 
     document.getElementById('time-container').innerHTML =
       '<p class="time-placeholder">⏳ กำลังโหลดเวลาว่าง...</p>';
 
-    let booked = [];
-    if (isBigC && date && APPS_SCRIPT_URL.indexOf('YOUR_SCRIPT_ID') === -1) {
-      try {
-        const res  = await fetch(APPS_SCRIPT_URL + '?date=' + encodeURIComponent(date));
-        const data = await res.json();
-        booked = (data.booked || []).map(b => b.trim());
-      } catch(e) { booked = []; }
-    }
+    let counts = {};
+    try { counts = await getSlotCounts(branch, date); } catch(e) { counts = {}; }
+    if(myId !== slotRenderId) return;
 
     document.getElementById('time-container').innerHTML =
       '<div class="time-grid">' +
       slots.map((s,i) => {
-        const isBooked = booked.includes(s.trim());
+        const isFull = (counts[s.trim()] || 0) >= max;
         return `<div class="time-option">
-          <input type="radio" name="timeslot" id="t${i}" value="${s}" ${isBooked?'disabled':''}>
-          <label for="t${i}" class="${isBooked?'booked':''}">${s}${isBooked?'<br><span class="booked-tag">เต็ม</span>':''}</label>
+          <input type="radio" name="timeslot" id="t${i}" value="${s}" ${isFull?'disabled':''}>
+          <label for="t${i}" class="${isFull?'booked':''}">${s}${isFull?'<br><span class="booked-tag">เต็ม</span>':''}</label>
         </div>`;
       }).join('') +
       '</div>';
   }
-
 function pickDate(ds,d,e){
   e.stopPropagation();
   selDate=ds;
